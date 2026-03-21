@@ -177,9 +177,12 @@ async def fetch_graph(state: RAGState) -> RAGState:
 
         articles = await article_col.query.fetch_objects(
             filters=filters,
-            return_properties=["article_id"]
+            return_properties=["article_id", 'full_text', 'title', 'date']
         )
         target_article_ids = [obj.properties["article_id"] for obj in articles.objects]
+        articles = {a.properties['article_id']: {'title': a.properties['title'], 'full_text': a.properties['full_text'],
+                                                 'date': a.properties['date']} for a in
+                    articles.objects}
 
     print(f"   В Топ-2 кластерах найдено {len(target_article_ids)} статей. Строим граф по ним...")
 
@@ -192,7 +195,8 @@ async def fetch_graph(state: RAGState) -> RAGState:
     WHERE ANY(aid IN $article_ids WHERE aid IN r.article_ids)
     RETURN s.name AS source, s.type AS source_type, 
            t.name AS target, t.type AS target_type, 
-           r.type AS rel_type, r.desc AS desc
+           r.type AS rel_type, r.desc AS desc,
+           r.article_ids as article_ids
     """
 
     nodes_dict = {}
@@ -212,7 +216,10 @@ async def fetch_graph(state: RAGState) -> RAGState:
 
             if src not in nodes_dict: nodes_dict[src] = {"id": src, "label": src, "type": record["source_type"]}
             if tgt not in nodes_dict: nodes_dict[tgt] = {"id": tgt, "label": tgt, "type": record["target_type"]}
-            links.append({"source": src, "target": tgt, "label": record["rel_type"], "desc": record["desc"]})
+            links.append({"source": src, "target": tgt, "label": record["rel_type"], "desc": record["desc"],
+                          'title': articles[record['article_ids'][0]]['title'],
+                          'full_text': articles[record['article_ids'][0]]['full_text'],
+                          'date': articles[record['article_ids'][0]]['date'].isoformat()})
 
             graph_context_lines.append(f"{src} --[{record['rel_type']}]--> {tgt} ({record['desc']})")
 
@@ -228,7 +235,7 @@ async def generate_answer(state: RAGState) -> RAGState:
     # Формируем текст из ВСЕХ найденных чанков (отсортированных по времени)
     text_context = ""
     for chunk in state["sorted_chunks"]:
-        date_short = chunk['date'].strftime("%Y-%m-%d %H:%M:%S") # Берем только YYYY-MM-DD
+        date_short = chunk['date'].strftime("%Y-%m-%d %H:%M:%S")  # Берем только YYYY-MM-DD
         text_context += f"[{date_short}] {chunk['title']} (Кластер: {chunk['cluster_id']})\n{chunk['text']}\n\n"
 
     prompt = f"""
@@ -272,13 +279,6 @@ workflow.add_edge("generator", END)
 rag_app = workflow.compile()
 
 
-@app.post("/api/admin/build_chunks")
-async def api_build_chunks(background_tasks: BackgroundTasks):
-    """Эндпоинт для генерации чанков из статей. Вызывать после добавления новых новостей."""
-    background_tasks.add_task(build_chunk_collection)
-    return {"status": "Chunking process started in background."}
-
-
 class ChatRequest(BaseModel):
     question: str
 
@@ -287,6 +287,10 @@ class ChatRequest(BaseModel):
 async def chat_endpoint(request: ChatRequest):
     initial_state = {"question": request.question}
     result = await rag_app.ainvoke(initial_state)
+    print(json.dumps({
+        "answer": result["answer"],
+        "graph": result["graph_data"]
+    }, ensure_ascii=False))
     return {
         "answer": result["answer"],
         "graph": result["graph_data"]
