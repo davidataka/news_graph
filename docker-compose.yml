@@ -1,0 +1,27 @@
+version: '3.4'
+
+services:
+  weaviate:
+    image: cr.weaviate.io/semitechnologies/weaviate:1.36.6
+    ports:
+      - 8080:8080
+      - 50051:50051
+    environment:
+      QUERY_DEFAULTS_LIMIT: 25
+      AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED: 'true'
+      PERSISTENCE_DATA_PATH: '/var/lib/weaviate'
+      CLUSTER_HOSTNAME: 'node1'
+    volumes:
+      - weaviate_data:/var/lib/weaviate
+    restart: on-failure:0
+
+  neo4j:
+    image: neo4j:5.18.0
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    environment:
+      NEO4J_AUTH: ${NEO4J_AUTH}
+
+volumes:
+  weaviate_data:
