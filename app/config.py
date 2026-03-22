@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     vllm_model_embeddings: str
     vllm_max_concurrent_requests_embeddings: int = 15
 
+    parsing_api_url: str
+
     neo4j_pass: str
     neo4j_user: str
     neo4j_base_url: str

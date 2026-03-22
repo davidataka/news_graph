@@ -45,9 +45,21 @@ async def process_single_article(
             print(f"Error processing article {article_data.get('id')}: {e}")
 
 
-async def run_ingest(file_path: str):
-    with open(file_path, "r", encoding="utf-8") as f:
-        data = json.load(f)
+import requests
+
+
+def get_articles(status: str = "raw") -> list[dict]:
+    response = requests.get(
+        f"{settings.parsing_api_url}/articles",
+        params={"status": status},
+        timeout=30,
+    )
+    response.raise_for_status()
+    return response.json()
+
+
+async def run_ingest():
+    data = get_articles("processed")
 
     key_mapping = {
         "source_name": "source",
@@ -113,4 +125,4 @@ async def run_ingest(file_path: str):
 
 
 if __name__ == "__main__":
-    asyncio.run(run_ingest("data.json"))
+    asyncio.run(run_ingest())

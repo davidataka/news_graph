@@ -60,7 +60,7 @@ class ChunkingService:
                     }
                 )
                 documents.append(doc)
-            if c % 20 == 0:
+            if c % 10 == 0:
                 await asyncio.to_thread(vectorstore.add_documents, documents)
                 documents = []
 

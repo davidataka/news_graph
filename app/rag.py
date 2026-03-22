@@ -129,33 +129,37 @@ class RAGPipeline:
 
     async def generate(self, state: RAGState) -> RAGState:
         text_context = "\n\n".join([
-            f"[{chunk['date'].strftime('%Y-%m-%d %H:%M')}] {chunk['title']} (Cluster: {chunk['cluster_id']})\n{chunk['text']}"
+            f"[{chunk['date'].strftime('%Y-%m-%d %H:%M')}] {chunk['title']}\nТекст: {chunk['text']}"
             for chunk in state["sorted_chunks"]
         ])
 
-        prompt = f"""You are a senior intelligence analyst. Provide a comprehensive answer to the user's question based on the following evidence.
 
-Question: {state['question']}
+        prompt = f"""Ты — умный и внимательный ИИ-ассистент. Твоя задача — дать пользователю понятный, развернутый и естественный ответ на его вопрос обычным текстом. 
+Для ответа используй ТОЛЬКО предоставленный ниже контекст: хронологические фрагменты новостей и данные из графа знаний (связи между сущностями).
 
-Chronological Evidence (sorted by date):
+Вопрос пользователя: {state['question']}
+
+--- ХРОНОЛОГИЧЕСКИЕ ДАННЫЕ (отсортированы по дате) ---
 {text_context}
 
-Knowledge Graph Context (Entity Relationships):
+--- ГРАФ ЗНАНИЙ (Ключевые связи между сущностями) ---
 {state['graph_context']}
 
-Instructions:
-1. Synthesize information from both the chronological text fragments and the relationship graph
-2. Cite specific dates and entities in your answer
-3. Highlight temporal developments and causal relationships
-4. If information is conflicting, acknowledge uncertainties
-5. Provide a structured, analytical response"""
+Инструкции для формирования ответа:
+1. Напиши ответ обычным, связным текстом (как если бы ты объяснял это человеку).
+2. Органично объедини информацию из текстов новостей и графа знаний.
+3. Упоминай важные даты и имена/названия компаний, чтобы ответ был точным, но не делай из ответа сухую таблицу.
+4. Покажи развитие событий во времени (причинно-следственные связи), если они есть.
+5. Если в данных есть противоречия или информации недостаточно для точного ответа, честно и мягко укажи на это.
+6. Не используй фразы вроде "Согласно предоставленному графу знаний..." — просто используй эти знания как факты в своем рассказе.
+"""
 
         print(prompt)
 
         response = await self.llm_client.client.chat.completions.create(
             model=settings.vllm_model,
             messages=[{"role": "user", "content": prompt}],
-            temperature=0.2,
+            temperature=0.2,  # Низкая температура для точности фактов
         )
         print(response)
         return {**state, "answer": response.choices[0].message.content}

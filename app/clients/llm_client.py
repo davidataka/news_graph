@@ -56,19 +56,23 @@ class LLMClient:
             return KnowledgeGraph.model_validate_json(content)
 
     def _build_extraction_prompt(self, text: str, title: str) -> str:
-        return f"""Analyze the following news article and extract a comprehensive knowledge graph.
+        return f"""Проанализируй новостную статью и извлеки граф знаний (только ключевые сущности новости и связи между ними).
 
-Article Title: {title}
+        Заголовок статьи: {title}
 
-Extraction Guidelines:
-1. Identify all significant entities (people, organizations, locations, events, products, technologies, etc.)
-2. Assign unique, descriptive IDs to each entity (e.g., "elon_musk", "tesla_inc")
-3. Assign descriptive names to each entity (in the appropriate language)
-4. Use standardized entity types: PERSON, ORGANIZATION, LOCATION, EVENT, PRODUCT, TECHNOLOGY, SECTOR, etc.
-5. Extract directed relationships (коротко, например "ВЛАДЕЕТ", etc.)
-6. Provide detailed descriptions relationship nature (in russian)
+        Инструкции по извлечению:
+        1. СУЩНОСТИ (Entities):
+           - Найди все значимые сущности: люди, компании, организации, локации, события, продукты, технологии.
+           - id: Уникальный идентификатор на латинице с нижним подчеркиванием (например: "elon_musk", "gazprom", "moscow").
+           - name: Официальное или полное имя сущности на русском языке (например: "Илон Маск", "ПАО Газпром").
+           - type: Один из стандартных типов строго в UPPER_CASE: PERSON, ORGANIZATION, LOCATION, EVENT, PRODUCT, TECHNOLOGY, SECTOR, etc..
 
-Article Content:
-{text}
+        2. СВЯЗИ (Relations):
+           - source и target: Должны строго совпадать с `id` извлеченных сущностей.
+           - relation_type: Короткий тип связи (глагол или отглагольное существительное) строго в UPPER_CASE. Примеры: ВЛАДЕЕТ, УЧАСТВУЕТ_В, РАСПОЛОЖЕН_В, ПРОИЗВОДИТ, ИНВЕСТИРУЕТ, КРИТИКУЕТ, СОЗДАЛ, ПОДПИСАЛ_СОГЛАШЕНИЕ.
+           - description: Развернутое описание связи на русском языке. Объясни контекст: ПОЧЕМУ или КАК они связаны в рамках данной статьи. (Например: "Илон Маск инвестировал 1 млрд долларов в развитие новых технологий Tesla в 2023 году").
 
-Output valid JSON matching the KnowledgeGraph schema."""
+        Текст статьи:
+        {text}
+
+        Сформируй ответ в виде валидного JSON, соответствующего схеме KnowledgeGraph."""
